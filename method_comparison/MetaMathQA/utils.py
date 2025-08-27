@@ -63,6 +63,7 @@ RESULT_PATH_CANCELLED = os.path.join(os.path.dirname(__file__), "cancelled_resul
 hf_api = huggingface_hub.HfApi()
 WARMUP_STEP_RATIO = 0.1
 
+CACHE_DIR = ""
 
 @dataclass
 class TrainConfig:
@@ -212,6 +213,8 @@ def get_base_model(
         "pretrained_model_name_or_path": model_id,
         "device_map": device,
         "attn_implementation": attn_implementation,
+        "cache_dir": os.path.join(os.path.dirname(__file__), "model_cache"),
+        "trust_remote_code": True,
     }
     if dtype == "int4":
         quant_config = BitsAndBytesConfig(load_in_4bit=True)
@@ -555,11 +558,26 @@ def get_meta_info() -> MetaInfo:
 
 
 def get_peft_branch() -> str:
-    return (
-        subprocess.check_output("git rev-parse --abbrev-ref HEAD".split(), cwd=os.path.dirname(peft.__file__))
-        .decode()
-        .strip()
-    )
+    # return (
+    #     subprocess.check_output("git rev-parse --abbrev-ref HEAD".split(), cwd=os.path.dirname(peft.__file__))
+    #     .decode()
+    #     .strip()
+    # )
+    import subprocess
+    import os
+    import peft
+    
+    try:
+        # Try to get git branch
+        branch = subprocess.check_output(
+            "git rev-parse --abbrev-ref HEAD".split(), 
+            cwd=os.path.dirname(peft.__file__),
+            stderr=subprocess.DEVNULL
+        )
+        return branch.decode().strip()
+    except (subprocess.CalledProcessError, FileNotFoundError, OSError):
+        # Not a git repo, return default
+        return "main"
 
 
 class TrainStatus(enum.Enum):
